@@ -2,3 +2,6 @@
 /logs
 /backups
 *.log
+
+# Local DB restore config (contains server IPs, container names, etc.)
+db_restore_ventahub.conf

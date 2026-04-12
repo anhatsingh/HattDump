@@ -1,0 +1,30 @@
+# db_restore_ventahub.conf.example
+#
+# Copy this file to db_restore_ventahub.conf and fill in your values.
+#   cp db_restore_ventahub.conf.example db_restore_ventahub.conf
+#
+# Then run: ./db_restore.sh --config db_restore_ventahub.conf
+
+# SSH login
+REMOTE_USER="root"
+REMOTE_HOST="your.server.ip.or.hostname"
+
+# Remote Docker Postgres
+REMOTE_CONTAINER="your_remote_container_name"
+REMOTE_DB_USER="postgres"
+
+# Databases to dump (bash array, space-separated)
+DATABASES=("your_database_name")
+
+# Local Docker container
+LOCAL_CONTAINER="your_local_container_name"
+LOCAL_DB_USER="postgres"
+
+# Where backups are stored
+BACKUP_DIR="./backups"
+
+# Optional: custom logfile
+LOG_FILE="./logs/prod_sync.log"
+
+# SSH private key (leave empty to use your default agent/key)
+SSH_KEY="$HOME/.ssh/id_ed25519"
