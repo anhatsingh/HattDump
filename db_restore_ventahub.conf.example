@@ -5,26 +5,71 @@
 #
 # Then run: ./db_restore.sh --config db_restore_ventahub.conf
 
-# SSH login
+# === SSH login ===
 REMOTE_USER="root"
 REMOTE_HOST="your.server.ip.or.hostname"
 
-# Remote Docker Postgres
+# SSH private key (leave empty to use your default agent/key)
+SSH_KEY="$HOME/.ssh/id_ed25519"
+
+# SSH cipher used for the rsync transfer.
+# aes128-gcm@openssh.com is AES-NI accelerated on x86 and Apple Silicon
+# (2-4x faster than the default chacha20). On older ARM without AES
+# extensions, switch to chacha20-poly1305@openssh.com.
+SSH_CIPHER="aes128-gcm@openssh.com"
+
+# === Remote Docker Postgres ===
+# Requires Postgres 16+ (native -Z zstd + parallel -Fd dump).
 REMOTE_CONTAINER="your_remote_container_name"
 REMOTE_DB_USER="postgres"
 
-# Databases to dump (bash array, space-separated)
+# Host-fs path on the remote where the dump directory is staged before rsync.
+# Needs ~1.5x the *compressed* dump size free on its partition; preflight
+# will fail-fast if not. The dir is created if missing.
+REMOTE_TMP_DIR="/var/tmp/hattdump"
+
+# If true, don't `rm -rf` the remote dump after rsync. Useful when re-using
+# the same dump to restore into multiple local environments.
+KEEP_REMOTE_DUMP=false
+
+# === Databases to dump (bash array, space-separated) ===
 DATABASES=("your_database_name")
 
-# Local Docker container
+# === Local Docker container ===
 LOCAL_CONTAINER="your_local_container_name"
 LOCAL_DB_USER="postgres"
 
-# Where backups are stored
+# === Backups ===
+# Where local dumps live. Each dump is a directory: ${DB}_${TIMESTAMP}.d/
 BACKUP_DIR="./backups"
 
-# Optional: custom logfile
-LOG_FILE="./logs/prod_sync.log"
+# How many successful per-DB dumps to keep locally; older ones are pruned
+# after a successful run.
+KEEP_LOCAL_BACKUPS=3
 
-# SSH private key (leave empty to use your default agent/key)
-SSH_KEY="$HOME/.ssh/id_ed25519"
+# Re-use a recent local dump (skip dump + rsync) if one was completed
+# within this many hours.
+RECENT_BACKUP_WINDOW_HOURS=24
+
+# === Speed ===
+# Parallel workers for pg_dump AND pg_restore. Empty = auto: min(local cores, 8).
+# Cap is deliberate; >8 rarely helps and saturates disk/CPU.
+JOBS=""
+
+# zstd compression level used by pg_dump (-Z zstd:N).
+#   1 = fastest, bigger dumps        (use if remote CPU is the bottleneck)
+#   3 = sweet spot                   (default)
+#   7+ = smaller dumps, slower dump  (use only if the wire is the bottleneck)
+ZSTD_LEVEL=3
+
+# Number of parallel rsync workers for the transfer phase.
+#   1   = single rsync stream (one TCP)
+#   2-8 = N rsync processes each on its own TCP connection
+# Helps when a single TCP stream is throttled by latency/loss (long fat pipes).
+# Does NOT help if your link is bandwidth-capped at the remote or your ISP.
+# Test raw bandwidth first:
+#   ssh user@host "dd if=/dev/urandom bs=1M count=200 status=none" | pv > /dev/null
+PARALLEL_TRANSFERS=4
+
+# === Logging ===
+LOG_FILE="./logs/prod_sync.log"
